@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.csit321g3.agenda.eduverse.entity.Student;
@@ -15,8 +16,15 @@ public class StudentService {
     @Autowired
     StudentRepository srepo;
 
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
     // C
     public Student postStudent(Student student) {
+        if (student.getPassword() != null) {
+            student.setPassword(passwordEncoder.encode(student.getPassword()));
+        }
+        student.setRole("STUDENT");
         return srepo.save(student);
     }
 
@@ -39,8 +47,10 @@ public class StudentService {
 
             // Inherited User fields
             student.setEmail(newStudentDetails.getEmail());
-            student.setPassword(newStudentDetails.getPassword());
-            student.setRole(newStudentDetails.getRole());
+            if (newStudentDetails.getPassword() != null) {
+                student.setPassword(passwordEncoder.encode(newStudentDetails.getPassword()));
+            }
+            student.setRole("STUDENT");
             student.setCreatedAt(newStudentDetails.getCreatedAt());
             student.setLastLoginTime(newStudentDetails.getLastLoginTime());
             student.setCampus(newStudentDetails.getCampus());

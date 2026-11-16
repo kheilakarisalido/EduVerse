@@ -5,6 +5,7 @@ import java.util.NoSuchElementException;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.csit321g3.agenda.eduverse.entity.User;
 import com.csit321g3.agenda.eduverse.repository.UserRepository;
@@ -15,8 +16,14 @@ public class UserService {
     @Autowired
     UserRepository urepo;
 
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
     //C
     public User postUser(User user) {
+        if (user.getPassword() != null) {
+            user.setPassword(passwordEncoder.encode(user.getPassword()));
+        }
         return urepo.save(user);
     }
 
@@ -39,7 +46,9 @@ public class UserService {
             user = urepo.findById(id).get();
 
             user.setEmail(newUserDetails.getEmail());
-            user.setPassword(newUserDetails.getPassword());
+            if (newUserDetails.getPassword() != null) {
+                user.setPassword(passwordEncoder.encode(newUserDetails.getPassword()));
+            }
             user.setRole(newUserDetails.getRole());
             user.setCreatedAt(newUserDetails.getCreatedAt());
             user.setLastLoginTime(newUserDetails.getLastLoginTime());
