@@ -31,3 +31,23 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Logs
+*.log
+logs/
+*.out
+
+# Spring Boot
+hs_err_pid*
+replay_pid*
+
+# Maven
+target/
+
+# IDE
+.vscode/
+.idea/
+
+# Environment variables
+.env
+local.properties
