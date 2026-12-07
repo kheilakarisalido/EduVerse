@@ -74,7 +74,7 @@ public class AuthController {
 
         try {
             Authentication auth = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, password)
+                    new UsernamePasswordAuthenticationToken(email.toLowerCase(), password)
             );
 
             SecurityContext context = SecurityContextHolder.createEmptyContext();
@@ -91,6 +91,11 @@ public class AuthController {
                     && student.getDisplayName() != null
                     && !student.getDisplayName().isBlank()) {
                 displayName = student.getDisplayName();
+            } else if (user.getUserid() != null) {
+                displayName = studentRepository.findById(user.getUserid())
+                        .map(Student::getDisplayName)
+                        .filter(name -> name != null && !name.isBlank())
+                        .orElse(user.getEmail());
             }
 
             Long campusId = user.getCampus() != null ? user.getCampus().getCampusId() : null;
