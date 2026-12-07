@@ -1,15 +1,18 @@
 package com.csit321g3.agenda.eduverse.controller;
 
-import java.time.LocalDateTime;
-import java.util.Locale;
-
 import com.csit321g3.agenda.eduverse.dto.AuthResponse;
 import com.csit321g3.agenda.eduverse.dto.LoginRequest;
 import com.csit321g3.agenda.eduverse.dto.RegisterRequest;
+import com.csit321g3.agenda.eduverse.entity.Campus;
 import com.csit321g3.agenda.eduverse.entity.Student;
+import com.csit321g3.agenda.eduverse.entity.User;
+import com.csit321g3.agenda.eduverse.repository.CampusRepository;
+import com.csit321g3.agenda.eduverse.repository.StudentRepository;
 import com.csit321g3.agenda.eduverse.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Instant;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -21,11 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -35,83 +34,138 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final SecurityContextRepository securityContextRepository;
     private final UserRepository userRepository;
+    private final StudentRepository studentRepository;
+    private final CampusRepository campusRepository;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             PasswordEncoder passwordEncoder,
             SecurityContextRepository securityContextRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            StudentRepository studentRepository,
+            CampusRepository campusRepository
+    ) {
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
         this.securityContextRepository = securityContextRepository;
         this.userRepository = userRepository;
+        this.studentRepository = studentRepository;
+        this.campusRepository = campusRepository;
     }
 
     @GetMapping("/csrf")
-    public CsrfToken csrf(CsrfToken csrfToken) {
-        return csrfToken;
+    public Map<String, String> csrf(CsrfToken token) {
+        return Map.of("token", token.getToken());
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(
+    public ResponseEntity<?> login(
             @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
-            HttpServletResponse httpResponse) {
-        if (request.getEmail() == null || request.getEmail().isBlank()
-                || request.getPassword() == null || request.getPassword().isBlank()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new AuthResponse("Invalid email or password.", null, null));
+            HttpServletResponse httpResponse
+    ) {
+        String email = request.getEmail() != null ? request.getEmail().trim() : "";
+        String password = request.getPassword() != null ? request.getPassword() : "";
+
+        if (email.isEmpty() || password.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Email and password are required."));
         }
 
         try {
-            Authentication authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(
-                    request.getEmail().trim().toLowerCase(Locale.ROOT),
-                    request.getPassword()));
+            Authentication auth = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(email, password)
+            );
 
             SecurityContext context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(authentication);
+            context.setAuthentication(auth);
             SecurityContextHolder.setContext(context);
-            httpRequest.getSession(true);
-            httpRequest.changeSessionId();
             securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
-            String role = authentication.getAuthorities().stream()
-                .map(authority -> authority.getAuthority().replaceFirst("^ROLE_", ""))
-                .findFirst()
-                .orElse("");
-            return ResponseEntity.ok(new AuthResponse("Login successful.", authentication.getName(), role));
+            User user = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+            user.setLastLoginTime(Instant.now());
+            userRepository.save(user);
+
+            String displayName = user.getEmail();
+            if (user instanceof Student student
+                    && student.getDisplayName() != null
+                    && !student.getDisplayName().isBlank()) {
+                displayName = student.getDisplayName();
+            }
+
+            Long campusId = user.getCampus() != null ? user.getCampus().getCampusId() : null;
+
+            return ResponseEntity.ok(new AuthResponse(
+                    user.getUserid(),
+                    user.getEmail(),
+                    user.getRole(),
+                    displayName,
+                    campusId
+            ));
         } catch (AuthenticationException ex) {
-            SecurityContextHolder.clearContext();
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new AuthResponse("Invalid email or password.", null, null));
+                    .body(Map.of("message", "Invalid email or password."));
         }
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
-        if (request.getFullName() == null || request.getFullName().isBlank()
-                || request.getEmail() == null || request.getEmail().isBlank()
-                || request.getPassword() == null || request.getPassword().length() < 8) {
+    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+        String displayName = request.getDisplayName() != null
+            ? request.getDisplayName().trim()
+            : "";
+        String email = request.getEmail() != null ? request.getEmail().trim() : "";
+        String password = request.getPassword() != null ? request.getPassword() : "";
+
+        if (displayName.isEmpty() || email.isEmpty() || password.isEmpty()) {
             return ResponseEntity.badRequest()
-                .body(new AuthResponse("Name and email are required; password must be at least 8 characters.", null, null));
+                    .body(Map.of("message", "Full name, email, and password are required."));
         }
 
-        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmail(email)) {
+        if (password.length() < 6) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Password must be at least 6 characters."));
+        }
+
+        if (userRepository.existsByEmail(email) || userRepository.findByEmailIgnoreCase(email).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new AuthResponse("An account with that email already exists.", null, null));
+                    .body(Map.of("message", "An account with that email already exists."));
         }
 
-        Student student = new Student();
-        student.setEmail(email);
-        student.setPassword(passwordEncoder.encode(request.getPassword()));
-        student.setRole("STUDENT");
-        student.setCreatedAt(LocalDateTime.now());
-        student.setDisplayName(request.getFullName().trim());
-        userRepository.save(student);
+        String role = (request.getRole() != null && !request.getRole().isBlank())
+                ? request.getRole().trim().toUpperCase()
+                : "STUDENT";
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(new AuthResponse("Registration successful. Please log in.", email, "STUDENT"));
+        Campus resolvedCampus = null;
+        if (request.getCampusId() != null) {
+            resolvedCampus = campusRepository.findById(request.getCampusId()).orElse(null);
+        } else if (email.contains("@")) {
+            String emailDomain = email.substring(email.indexOf('@') + 1).trim().toLowerCase();
+            resolvedCampus = campusRepository.findByDomainIgnoreCase(emailDomain).orElse(null);
+        }
+
+        Instant now = Instant.now();
+        Student student = new Student();
+        student.setDisplayName(displayName);
+        student.setEmail(email);
+        student.setPassword(passwordEncoder.encode(password));
+        student.setRole(role);
+        student.setCampus(resolvedCampus);
+        student.setCreatedAt(now);
+        student.setCoinBalance(0.0);
+        student.setDailyStreakCount(0);
+        student.setLastStudyDate(null);
+
+        Student saved = studentRepository.save(student);
+        Long savedCampusId = saved.getCampus() != null ? saved.getCampus().getCampusId() : null;
+
+        AuthResponse response = new AuthResponse(
+                saved.getUserid(),
+                saved.getEmail(),
+                saved.getRole(),
+                saved.getDisplayName(),
+                savedCampusId
+        );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

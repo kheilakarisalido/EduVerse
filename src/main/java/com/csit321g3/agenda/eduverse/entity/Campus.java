@@ -1,49 +1,55 @@
 package com.csit321g3.agenda.eduverse.entity;
 
-import java.time.LocalDateTime;
 import jakarta.persistence.*;
+import java.time.Instant;
 
 @Entity
+@Table(name = "campus")
 public class Campus {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "campus_id")
     private Long campusId;
-    private String name;
-    private String domain;
-    private LocalDateTime createdAt;
 
-    public Campus(Long campusId, String name, String domain, LocalDateTime createdAt) {
-        this.campusId = campusId;
-        this.name = name;
-        this.domain = domain;
-        this.createdAt = createdAt;
-    }
-    public Campus() {
-    }
+    @Column(name = "created_at")
+    private Instant createdAt;
+
+    @Column(name = "domain")
+    private String domain;
+
+    @Column(name = "name")
+    private String name;
+
     public Long getCampusId() {
         return campusId;
     }
-    public String getName() {
-        return name;
-    }
-    public String getDomain() {
-        return domain;
-    }
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
+
     public void setCampusId(Long campusId) {
         this.campusId = campusId;
     }
-    public void setName(String name) {
-        this.name = name;
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
-    public void setDomain(String domain) {
-        this.domain = domain;
-    }
-    public void setCreatedAt(LocalDateTime createdAt) {
+
+    public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
 
-    
+    public String getDomain() {
+        return domain;
+    }
+
+    public void setDomain(String domain) {
+        this.domain = domain;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
 }

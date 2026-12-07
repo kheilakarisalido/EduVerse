@@ -8,15 +8,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.csit321g3.agenda.eduverse.dto.AuthResponse;
 import com.csit321g3.agenda.eduverse.dto.LoginRequest;
 import com.csit321g3.agenda.eduverse.dto.RegisterRequest;
 import com.csit321g3.agenda.eduverse.entity.Student;
+import com.csit321g3.agenda.eduverse.repository.CampusRepository;
+import com.csit321g3.agenda.eduverse.repository.StudentRepository;
 import com.csit321g3.agenda.eduverse.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -32,8 +38,15 @@ class AuthControllerTests {
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final SecurityContextRepository securityContextRepository = mock(SecurityContextRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final StudentRepository studentRepository = mock(StudentRepository.class);
+    private final CampusRepository campusRepository = mock(CampusRepository.class);
     private final AuthController controller = new AuthController(
-        authenticationManager, passwordEncoder, securityContextRepository, userRepository);
+            authenticationManager,
+            passwordEncoder,
+            securityContextRepository,
+            userRepository,
+            studentRepository,
+            campusRepository);
 
     @AfterEach
     void clearSecurityContext() {
@@ -46,9 +59,10 @@ class AuthControllerTests {
         request.setEmail("student@example.com");
         request.setPassword("wrong-password");
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
-            .thenThrow(new BadCredentialsException("Bad credentials"));
+                .thenThrow(new BadCredentialsException("Bad credentials"));
 
-        var response = controller.login(request, mock(HttpServletRequest.class), mock(HttpServletResponse.class));
+        ResponseEntity<?> response = controller.login(
+                request, mock(HttpServletRequest.class), mock(HttpServletResponse.class));
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
         verify(securityContextRepository, never()).saveContext(any(), any(), any());
@@ -63,16 +77,17 @@ class AuthControllerTests {
         HttpServletRequest httpRequest = mock(HttpServletRequest.class);
         HttpServletResponse httpResponse = mock(HttpServletResponse.class);
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
-            .thenReturn(authentication);
+                .thenReturn(authentication);
         when(authentication.getName()).thenReturn("student@example.com");
-        doReturn(java.util.List.of(new SimpleGrantedAuthority("ROLE_STUDENT")))
-            .when(authentication).getAuthorities();
+        doReturn(List.of(new SimpleGrantedAuthority("ROLE_STUDENT")))
+                .when(authentication).getAuthorities();
 
-        var response = controller.login(request, httpRequest, httpResponse);
+        ResponseEntity<?> response = controller.login(request, httpRequest, httpResponse);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals("student@example.com", response.getBody().getEmail());
-        assertEquals("STUDENT", response.getBody().getRole());
+        AuthResponse body = (AuthResponse) response.getBody();
+        assertEquals("student@example.com", body.getEmail());
+        assertEquals("STUDENT", body.getRole());
         verify(httpRequest).getSession(true);
         verify(httpRequest).changeSessionId();
         verify(securityContextRepository).saveContext(any(), any(), any());
@@ -81,18 +96,19 @@ class AuthControllerTests {
     @Test
     void registrationAlwaysCreatesStudentAndEncodesPassword() {
         RegisterRequest request = new RegisterRequest();
-        request.setFullName("Test Student");
+        request.setDisplayName("Test Student");
         request.setEmail("STUDENT@example.com");
         request.setPassword("test-password");
         request.setRole("ADMINISTRATOR");
         when(userRepository.existsByEmail("student@example.com")).thenReturn(false);
         when(passwordEncoder.encode("test-password")).thenReturn("encoded-password");
 
-        var response = controller.register(request);
+        ResponseEntity<?> response = controller.register(request);
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        assertEquals("STUDENT", response.getBody().getRole());
-        var studentCaptor = org.mockito.ArgumentCaptor.forClass(Student.class);
+        AuthResponse body = (AuthResponse) response.getBody();
+        assertEquals("STUDENT", body.getRole());
+        ArgumentCaptor<Student> studentCaptor = ArgumentCaptor.forClass(Student.class);
         verify(userRepository).save(studentCaptor.capture());
         assertEquals("student@example.com", studentCaptor.getValue().getEmail());
         assertEquals("STUDENT", studentCaptor.getValue().getRole());
