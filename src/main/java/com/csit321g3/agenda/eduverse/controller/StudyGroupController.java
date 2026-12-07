@@ -1,57 +1,68 @@
 package com.csit321g3.agenda.eduverse.controller;
 
-import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.csit321g3.agenda.eduverse.entity.StudyGroup;
+import com.csit321g3.agenda.eduverse.dto.CreateStudyGroupRequest;
+import com.csit321g3.agenda.eduverse.dto.StudyGroupResponse;
 import com.csit321g3.agenda.eduverse.service.StudyGroupService;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping(path = "/api/study-groups")
 public class StudyGroupController {
 
-    @Autowired
-    StudyGroupService sgserv;
+    private final StudyGroupService sgserv;
 
-    // C
-    @PostMapping
-    public StudyGroup create(@RequestBody StudyGroup studyGroup) {
-        return sgserv.postStudyGroup(studyGroup);
+    public StudyGroupController(StudyGroupService sgserv) {
+        this.sgserv = sgserv;
     }
 
-    // R all
     @GetMapping
-    public List<StudyGroup> getAll() {
-        return sgserv.getAllStudyGroups();
+    public List<StudyGroupResponse> getAll(Authentication auth) {
+        return sgserv.getAllRoomsForUser(auth.getName());
     }
 
-    // R one
-    @GetMapping("/{id}")
-    public StudyGroup getById(@PathVariable Long id) {
-        return sgserv.getStudyGroupById(id);
+    @PostMapping
+    public ResponseEntity<StudyGroupResponse> create(
+            @RequestBody CreateStudyGroupRequest request,
+            Authentication auth
+    ) {
+        StudyGroupResponse created = sgserv.createRoom(request, auth.getName());
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
-    
-    // U
-    @PutMapping("/{id}")
-    public StudyGroup update(
+
+    @PostMapping("/{id}/join")
+    public StudyGroupResponse join(@PathVariable Long id, Authentication auth) {
+        return sgserv.joinRoom(id, auth.getName());
+    }
+
+    @PostMapping("/{id}/leave")
+    public ResponseEntity<Void> leave(@PathVariable Long id, Authentication auth) {
+        sgserv.leaveRoom(id, auth.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/live")
+    public StudyGroupResponse toggleLive(
             @PathVariable Long id,
-            @RequestBody StudyGroup studyGroup) {
-
-        return sgserv.putStudyGroup(id, studyGroup);
+            @RequestBody Map<String, Boolean> body,
+            Authentication auth
+    ) {
+        boolean studyingNow = Boolean.TRUE.equals(body.get("studyingNow"));
+        return sgserv.toggleLiveStudy(id, studyingNow, auth.getName());
     }
 
-    // D
-    @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
-        sgserv.deleteStudyGroup(id);
+    @PostMapping("/{id}/invites")
+    public ResponseEntity<Map<String, String>> invitePeer(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            Authentication auth
+    ) {
+        sgserv.invitePeer(id, body.get("email"), auth.getName());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("message", "Invitation sent."));
     }
 }
