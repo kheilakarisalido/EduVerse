@@ -159,6 +159,8 @@ public class AuthController {
         student.setCoinBalance(0.0);
         student.setDailyStreakCount(0);
         student.setLastStudyDate(null);
+        student.setLevel(1);
+        student.setExperience(0L);
 
         Student saved = studentRepository.save(student);
         Long savedCampusId = saved.getCampus() != null ? saved.getCampus().getCampusId() : null;
