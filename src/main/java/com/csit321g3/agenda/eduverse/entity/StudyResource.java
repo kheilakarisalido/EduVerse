@@ -15,8 +15,23 @@ public class StudyResource {
     @Column(nullable = false, length = 200)
     private String title;
 
+    @Column(name = "author_name", length = 160)
+    private String authorName;
+
     @Column(name = "course_code", nullable = false, length = 32)
     private String courseCode;
+
+    @Column(name = "material_type", nullable = false, length = 40)
+    private String materialType = "REVIEWER";
+
+    @Column(name = "cover_theme", nullable = false, length = 32)
+    private String coverTheme = "parchment";
+
+    @Column(name = "is_original_work", nullable = false)
+    private Boolean isOriginalWork = true;
+
+    @Column(name = "citation_text", columnDefinition = "text")
+    private String citationText;
 
     @Column(columnDefinition = "text")
     private String description;
@@ -50,8 +65,18 @@ public class StudyResource {
     public void setResourceId(Long resourceId) { this.resourceId = resourceId; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
+    public String getAuthorName() { return authorName; }
+    public void setAuthorName(String authorName) { this.authorName = authorName; }
     public String getCourseCode() { return courseCode; }
     public void setCourseCode(String courseCode) { this.courseCode = courseCode; }
+    public String getMaterialType() { return materialType; }
+    public void setMaterialType(String materialType) { this.materialType = materialType; }
+    public String getCoverTheme() { return coverTheme; }
+    public void setCoverTheme(String coverTheme) { this.coverTheme = coverTheme; }
+    public Boolean getIsOriginalWork() { return isOriginalWork != null ? isOriginalWork : true; }
+    public void setIsOriginalWork(Boolean isOriginalWork) { this.isOriginalWork = isOriginalWork != null ? isOriginalWork : true; }
+    public String getCitationText() { return citationText; }
+    public void setCitationText(String citationText) { this.citationText = citationText; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public String getFileName() { return fileName; }
