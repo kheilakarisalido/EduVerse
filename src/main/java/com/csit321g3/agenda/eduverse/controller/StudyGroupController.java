@@ -35,8 +35,13 @@ public class StudyGroupController {
     }
 
     @PostMapping("/{id}/join")
-    public StudyGroupResponse join(@PathVariable Long id, Authentication auth) {
-        return sgserv.joinRoom(id, auth.getName());
+    public StudyGroupResponse join(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body,
+            Authentication auth
+    ) {
+        String inviteCode = body != null ? body.get("inviteCode") : null;
+        return sgserv.joinRoom(id, auth.getName(), inviteCode);
     }
 
     @PostMapping("/{id}/leave")
@@ -64,5 +69,10 @@ public class StudyGroupController {
         sgserv.invitePeer(id, body.get("email"), auth.getName());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("message", "Invitation sent."));
+    }
+
+    @GetMapping("/by-invite/{code}")
+    public StudyGroupResponse getByInviteCode(@PathVariable String code, Authentication auth) {
+        return sgserv.getRoomByInviteCode(code, auth.getName());
     }
 }

@@ -20,6 +20,8 @@ public class StudyGroupResponse {
     private String sessionTitle;
     private Instant sessionEndsAt;
     private List<String> activeScholars;
+    private String hostName;
+    private String joinPolicy;
 
     public StudyGroupResponse(
             Long id,
@@ -37,7 +39,9 @@ public class StudyGroupResponse {
             String inviteCode,
             String sessionTitle,
             Instant sessionEndsAt,
-            List<String> activeScholars
+            List<String> activeScholars,
+            String hostName,
+            String joinPolicy
     ) {
         this.id = id;
         this.code = code;
@@ -55,6 +59,8 @@ public class StudyGroupResponse {
         this.sessionTitle = sessionTitle;
         this.sessionEndsAt = sessionEndsAt;
         this.activeScholars = activeScholars;
+        this.hostName = hostName;
+        this.joinPolicy = joinPolicy;
     }
 
     public Long getId() { return id; }
@@ -73,4 +79,6 @@ public class StudyGroupResponse {
     public String getSessionTitle() { return sessionTitle; }
     public Instant getSessionEndsAt() { return sessionEndsAt; }
     public List<String> getActiveScholars() { return activeScholars; }
+    public String getHostName() { return hostName; }
+    public String getJoinPolicy() { return joinPolicy; }
 }
