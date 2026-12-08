@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -49,6 +50,10 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/users/**").hasRole("ADMINISTRATOR")
+                .requestMatchers("/api/admins/**", "/api/reports/**").hasRole("ADMINISTRATOR")
+                .requestMatchers(HttpMethod.POST, "/api/achievements").hasRole("ADMINISTRATOR")
+                .requestMatchers(HttpMethod.PUT, "/api/achievements/*").hasRole("ADMINISTRATOR")
+                .requestMatchers(HttpMethod.DELETE, "/api/achievements/*").hasRole("ADMINISTRATOR")
                 .anyRequest().authenticated()
             );
 

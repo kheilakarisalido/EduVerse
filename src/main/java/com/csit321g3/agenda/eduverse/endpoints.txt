@@ -18,8 +18,9 @@ POST /api/students
 PUT /api/students/{id}
 DELETE /api/students/{id}
 
-Admin
+Admin (ADMINISTRATOR only)
 GET /api/admins
+GET /api/admins/{id}
 POST /api/admins
 PUT /api/admins/{id}
 DELETE /api/admins/{id}
@@ -31,7 +32,27 @@ PUT /api/groups/{id}
 DELETE /api/groups/{id}
 
 Achievement
-GET /api/achievements
-POST /api/achievements
-PUT /api/achievements/{id}
-DELETE /api/achievements/{id}
+GET /api/achievements                 (each one has status/progress for the signed-in student)
+GET /api/achievements/{id}
+POST /api/achievements/{id}/collect   (student)
+POST /api/achievements                (ADMINISTRATOR only)
+PUT /api/achievements/{id}            (ADMINISTRATOR only)
+DELETE /api/achievements/{id}         (ADMINISTRATOR only)
+
+Focus Sessions
+POST /api/focus-sessions              (student; body: {"durationMinutes": 25})
+
+Focus Goals (student's own checklist)
+GET /api/focus-goals
+POST /api/focus-goals                 (body: {"text": "Read chapter 3"})
+PUT /api/focus-goals/{id}             (body: {"done": true} and/or {"text": "..."})
+DELETE /api/focus-goals/{id}
+
+Reports (ADMINISTRATOR only)
+GET /api/reports?period=week|month|semester
+
+Settings (signed-in user)
+GET /api/settings
+PUT /api/settings/profile
+PUT /api/settings/preferences
+PUT /api/settings/password
