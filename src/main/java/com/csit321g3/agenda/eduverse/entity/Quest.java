@@ -40,6 +40,9 @@ public class Quest {
     @Column(name = "status")
     private String status;
 
+    @Column(name = "xp_awarded")
+    private Boolean xpAwarded = false;
+
     public Long getQuestId() {
         return questId;
     }
@@ -118,5 +121,13 @@ public class Quest {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public boolean isXpAwarded() {
+        return Boolean.TRUE.equals(xpAwarded);
+    }
+
+    public void setXpAwarded(boolean xpAwarded) {
+        this.xpAwarded = xpAwarded;
     }
 }

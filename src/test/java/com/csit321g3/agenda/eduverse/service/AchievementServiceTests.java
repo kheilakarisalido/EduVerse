@@ -112,7 +112,7 @@ class AchievementServiceTests {
 
         assertEquals("earned", response.achievement().status());
         assertEquals(1100L, response.experience());
-        assertEquals(2, response.level());
+        assertEquals(5, response.level());
         assertEquals(15.0, response.coinBalance());
         verify(studentRepository).save(student);
     }

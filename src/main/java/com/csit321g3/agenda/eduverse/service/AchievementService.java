@@ -30,8 +30,6 @@ public class AchievementService {
 
     private static final Logger log = LoggerFactory.getLogger(AchievementService.class);
 
-    /** Must match XP_PER_LEVEL in the frontend's utils/progression.js. */
-    public static final long XP_PER_LEVEL = 1000L;
     /** Roughly a 500 KB image once base64-encoded. */
     private static final int MAX_ICON_LENGTH = 700_000;
 
@@ -139,16 +137,14 @@ public class AchievementService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You already collected this achievement.");
         }
 
-        long experience = student.getExperience() + xpOf(achievement);
-        student.setExperience(experience);
-        student.setLevel(Math.max(student.getLevel(), (int) (experience / XP_PER_LEVEL) + 1));
+        ExperienceProgression.award(student, xpOf(achievement));
         double coins = (student.getCoinBalance() != null ? student.getCoinBalance() : 0.0) + coinsOf(achievement);
         student.setCoinBalance(coins);
         studentRepository.save(student);
 
         return new CollectAchievementResponse(
                 toResponse(achievement, "earned", progress, earned),
-                experience,
+                student.getExperience(),
                 student.getLevel(),
                 coins
         );

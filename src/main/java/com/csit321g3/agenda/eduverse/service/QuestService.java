@@ -16,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class QuestService {
 
+    private static final long QUEST_COMPLETION_XP = 10L;
+
     private final QuestRepository questRepository;
     private final StudentRepository studentRepository;
 
@@ -58,9 +60,15 @@ public class QuestService {
         String name = requireName(request);
         Student student = getStudent(email);
         Quest quest = getQuestForStudent(questId, student.getUserid());
+        boolean wasCompleted = isCompleted(quest.getStatus());
 
         quest.setName(name);
         applyDetails(quest, request);
+        if (!wasCompleted && isCompleted(quest.getStatus()) && !quest.isXpAwarded()) {
+            ExperienceProgression.award(student, QUEST_COMPLETION_XP);
+            studentRepository.save(student);
+            quest.setXpAwarded(true);
+        }
 
         return toResponse(questRepository.save(quest));
     }
@@ -109,6 +117,10 @@ public class QuestService {
                 : value.trim();
     }
 
+    private boolean isCompleted(String status) {
+        return "Completed".equalsIgnoreCase(status);
+    }
+
     private QuestResponse toResponse(Quest quest) {
         return new QuestResponse(
                 quest.getQuestId(),
@@ -120,7 +132,8 @@ public class QuestService {
                 quest.getChapter(),
                 quest.getPriority(),
                 quest.getDue(),
-                quest.getStatus()
+                quest.getStatus(),
+                quest.isXpAwarded()
         );
     }
 }

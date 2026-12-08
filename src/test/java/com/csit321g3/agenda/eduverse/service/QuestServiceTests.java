@@ -2,8 +2,10 @@ package com.csit321g3.agenda.eduverse.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -73,9 +75,67 @@ class QuestServiceTests {
         verify(questRepository).findByQuestIdAndStudent_Userid(12L, 4L);
     }
 
+    @Test
+    void completingQuestAwardsTenExperienceAndUpdatesLevel() {
+        Student student = student(4L);
+        student.setExperience(90L);
+        when(studentRepository.findByEmailIgnoreCase("student@example.com"))
+                .thenReturn(Optional.of(student));
+
+        Quest quest = quest(student, "Active", false);
+        when(questRepository.findByQuestIdAndStudent_Userid(12L, 4L))
+                .thenReturn(Optional.of(quest));
+        when(questRepository.save(any(Quest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        QuestRequest request = new QuestRequest();
+        request.setName("Read chapter");
+        request.setStatus("Completed");
+
+        QuestResponse response = questService.update(12L, request, "student@example.com");
+
+        assertEquals(100L, student.getExperience());
+        assertEquals(2, student.getLevel());
+        assertEquals("Completed", response.getStatus());
+        assertTrue(response.isXpAwarded());
+        assertTrue(quest.isXpAwarded());
+        verify(studentRepository).save(student);
+    }
+
+    @Test
+    void completingPreviouslyRewardedQuestDoesNotAwardExperienceAgain() {
+        Student student = student(4L);
+        student.setExperience(10L);
+        when(studentRepository.findByEmailIgnoreCase("student@example.com"))
+                .thenReturn(Optional.of(student));
+
+        Quest quest = quest(student, "Active", true);
+        when(questRepository.findByQuestIdAndStudent_Userid(12L, 4L))
+                .thenReturn(Optional.of(quest));
+        when(questRepository.save(any(Quest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        QuestRequest request = new QuestRequest();
+        request.setName("Read chapter");
+        request.setStatus("Completed");
+
+        questService.update(12L, request, "student@example.com");
+
+        assertEquals(10L, student.getExperience());
+        verify(studentRepository, never()).save(student);
+    }
+
     private Student student(Long id) {
         Student student = new Student();
         student.setUserid(id);
         return student;
+    }
+
+    private Quest quest(Student student, String status, boolean xpAwarded) {
+        Quest quest = new Quest();
+        quest.setQuestId(12L);
+        quest.setStudent(student);
+        quest.setName("Read chapter");
+        quest.setStatus(status);
+        quest.setXpAwarded(xpAwarded);
+        return quest;
     }
 }

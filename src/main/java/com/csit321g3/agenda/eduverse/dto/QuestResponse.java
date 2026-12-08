@@ -13,6 +13,7 @@ public class QuestResponse {
     private final String priority;
     private final String due;
     private final String status;
+    private final boolean xpAwarded;
 
     public QuestResponse(
             Long questId,
@@ -24,7 +25,8 @@ public class QuestResponse {
             String chapter,
             String priority,
             String due,
-            String status
+            String status,
+            boolean xpAwarded
     ) {
         this.questId = questId;
         this.createdAt = createdAt;
@@ -36,6 +38,7 @@ public class QuestResponse {
         this.priority = priority;
         this.due = due;
         this.status = status;
+        this.xpAwarded = xpAwarded;
     }
 
     public Long getQuestId() {
@@ -76,5 +79,9 @@ public class QuestResponse {
 
     public String getStatus() {
         return status;
+    }
+
+    public boolean isXpAwarded() {
+        return xpAwarded;
     }
 }
