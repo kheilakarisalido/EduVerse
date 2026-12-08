@@ -12,12 +12,12 @@ import com.csit321g3.agenda.eduverse.repository.StudyGroupInviteRepository;
 import com.csit321g3.agenda.eduverse.repository.StudyGroupMemberRepository;
 import com.csit321g3.agenda.eduverse.repository.StudyGroupRepository;
 import com.csit321g3.agenda.eduverse.repository.UserRepository;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class StudyGroupService {
 
     private static final List<String> VARIANTS = List.of("plum", "umber", "parchment", "taupe");
+    private static final String INVITE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final StudyGroupRepository sgrepo;
     private final StudyGroupMemberRepository memberRepo;
@@ -73,21 +75,28 @@ public class StudyGroupService {
                 ? req.getVariant().trim().toLowerCase()
                 : VARIANTS.get((int) (existingCount % VARIANTS.size()));
 
+        String normalizedVisibility = "LINK_ONLY".equalsIgnoreCase(req.getVisibility())
+                ? "LINK_ONLY"
+                : "CAMPUS";
+
+        String normalizedJoinPolicy = "INVITE_CODE".equalsIgnoreCase(req.getJoinPolicy())
+                ? "INVITE_CODE"
+                : "OPEN";
+
         StudyGroup group = new StudyGroup();
         group.setCourseCode(code);
         group.setName(title);
         group.setTagline((req.getTagline() != null && !req.getTagline().isBlank())
                 ? req.getTagline().trim()
                 : "A quiet space for shared scholarship.");
-        group.setVisibility((req.getVisibility() != null && !req.getVisibility().isBlank())
-                ? req.getVisibility().trim().toUpperCase()
-                : "CAMPUS");
+        group.setVisibility(normalizedVisibility);
+        group.setJoinPolicy(normalizedJoinPolicy);
         group.setIsCampusVerified(true);
         group.setIsLive(true);
         group.setSessionTitle("Focus Session");
         group.setSessionEndsAt(Instant.now().plus(25, ChronoUnit.MINUTES));
         group.setThemeVariant(chosenVariant);
-        group.setInviteCode(UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase());
+        group.setInviteCode(generateInviteCode());
         group.setGroupStreak(0);
         group.setCreatedAt(LocalDateTime.now());
         group.setCampus(creator.getCampus());
@@ -242,5 +251,17 @@ public class StudyGroupService {
                 .map(Student::getDisplayName)
                 .filter(n -> n != null && !n.isBlank())
                 .orElse(user.getEmail());
+    }
+
+    private String generateInviteCode() {
+        String candidate;
+        do {
+            StringBuilder sb = new StringBuilder(8);
+            for (int i = 0; i < 8; i++) {
+                sb.append(INVITE_CHARS.charAt(RANDOM.nextInt(INVITE_CHARS.length())));
+            }
+            candidate = sb.toString();
+        } while (sgrepo.existsByInviteCode(candidate));
+        return candidate;
     }
 }

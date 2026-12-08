@@ -49,6 +49,9 @@ public class StudyGroup {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
+    @Column(name = "join_policy", length = 20, nullable = false)
+    private String joinPolicy = "OPEN";
+
     @ManyToOne
     @JoinColumn(name = "campus_id")
     private Campus campus;
@@ -104,4 +107,7 @@ public class StudyGroup {
 
     public User getCreatedBy() { return createdBy; }
     public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
+
+    public String getJoinPolicy() { return joinPolicy; }
+    public void setJoinPolicy(String joinPolicy) { this.joinPolicy = joinPolicy; }
 }
