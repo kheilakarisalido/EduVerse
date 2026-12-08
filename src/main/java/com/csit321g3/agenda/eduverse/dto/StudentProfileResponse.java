@@ -4,11 +4,21 @@ public class StudentProfileResponse {
     private final Long studentId;
     private final String email;
     private final String displayName;
+    private final Integer level;
+    private final Long experience;
 
-    public StudentProfileResponse(Long studentId, String email, String displayName) {
+    public StudentProfileResponse(
+            Long studentId,
+            String email,
+            String displayName,
+            Integer level,
+            Long experience
+    ) {
         this.studentId = studentId;
         this.email = email;
         this.displayName = displayName;
+        this.level = level;
+        this.experience = experience;
     }
 
     public Long getStudentId() {
@@ -21,5 +31,13 @@ public class StudentProfileResponse {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public Integer getLevel() {
+        return level;
+    }
+
+    public Long getExperience() {
+        return experience;
     }
 }

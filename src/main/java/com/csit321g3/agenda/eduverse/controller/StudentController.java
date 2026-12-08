@@ -42,7 +42,9 @@ public class StudentController {
         return new StudentProfileResponse(
                 student.getUserid(),
                 student.getEmail(),
-                student.getDisplayName()
+                student.getDisplayName(),
+                student.getLevel(),
+                student.getExperience()
         );
     }
 
