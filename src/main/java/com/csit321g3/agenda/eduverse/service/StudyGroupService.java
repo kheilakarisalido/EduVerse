@@ -16,8 +16,10 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -117,10 +119,23 @@ public class StudyGroupService {
 
     @Transactional
     public StudyGroupResponse joinRoom(Long groupId, String email) {
+        return joinRoom(groupId, email, null);
+    }
+
+    @Transactional
+    public StudyGroupResponse joinRoom(Long groupId, String email, String providedCode) {
         User user = userRepo.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new NoSuchElementException("User not found."));
         StudyGroup group = sgrepo.findById(groupId)
                 .orElseThrow(() -> new NoSuchElementException("Study Group ID " + groupId + " not found."));
+
+        boolean alreadyMember = memberRepo.existsByStudyGroup_GroupIdAndUser_Userid(groupId, user.getUserid());
+        if (!alreadyMember && "INVITE_CODE".equalsIgnoreCase(group.getJoinPolicy())) {
+            String expected = group.getInviteCode() != null ? group.getInviteCode().trim() : "";
+            if (providedCode == null || !expected.equalsIgnoreCase(providedCode.trim())) {
+                throw new IllegalArgumentException("A valid invite code is required to join this group.");
+            }
+        }
 
         StudyGroupMember member = memberRepo
                 .findByStudyGroup_GroupIdAndUser_Userid(groupId, user.getUserid())
@@ -205,14 +220,29 @@ public class StudyGroupService {
     private StudyGroupResponse toResponse(StudyGroup group, Long currentUserId) {
         Long groupId = group.getGroupId();
         long memberCount = memberRepo.countByStudyGroup_GroupId(groupId);
-        List<StudyGroupMember> activeMembers = memberRepo.findByStudyGroup_GroupIdAndIsStudyingNowTrue(groupId);
-        long studyingNow = activeMembers.size();
+        List<StudyGroupMember> liveMembers = memberRepo.findByStudyGroup_GroupIdAndIsStudyingNowTrue(groupId);
+        long studyingNow = liveMembers.size();
         boolean isJoined = currentUserId != null
                 && memberRepo.existsByStudyGroup_GroupIdAndUser_Userid(groupId, currentUserId);
 
-        List<String> scholarNames = activeMembers.stream()
+        String hostName = group.getCreatedBy() != null
+                ? resolveDisplayName(group.getCreatedBy())
+                : "Group Host";
+
+        Set<String> rosterNames = new LinkedHashSet<>();
+        if (group.getCreatedBy() != null) {
+            rosterNames.add(hostName);
+        }
+        liveMembers.stream()
                 .map(m -> resolveDisplayName(m.getUser()))
-                .toList();
+                .forEach(rosterNames::add);
+
+        memberRepo.findAll().stream()
+                .filter(m -> m.getStudyGroup() != null && groupId.equals(m.getStudyGroup().getGroupId()))
+                .map(m -> resolveDisplayName(m.getUser()))
+                .forEach(rosterNames::add);
+
+        List<String> scholarNames = List.copyOf(rosterNames);
 
         boolean live = Boolean.TRUE.equals(group.getIsLive()) || studyingNow > 0;
         String statusText = live
@@ -228,7 +258,7 @@ public class StudyGroupService {
                 badge,
                 group.getName(),
                 group.getTagline() != null ? group.getTagline() : "",
-                Math.max(1, memberCount),
+                Math.max(rosterNames.size(), memberCount),
                 studyingNow,
                 statusText,
                 live,
@@ -238,7 +268,9 @@ public class StudyGroupService {
                 group.getInviteCode(),
                 group.getSessionTitle() != null ? group.getSessionTitle() : "A quiet afternoon",
                 group.getSessionEndsAt(),
-                scholarNames
+                scholarNames,
+                hostName,
+                group.getJoinPolicy() != null ? group.getJoinPolicy() : "OPEN"
         );
     }
 
@@ -263,5 +295,15 @@ public class StudyGroupService {
             candidate = sb.toString();
         } while (sgrepo.existsByInviteCode(candidate));
         return candidate;
+    }
+
+    public StudyGroupResponse getRoomByInviteCode(String inviteCode, String email) {
+        User currentUser = userRepo.findByEmailIgnoreCase(email).orElse(null);
+        Long currentUserId = currentUser != null ? currentUser.getUserid() : null;
+
+        StudyGroup group = sgrepo.findByInviteCodeIgnoreCase(inviteCode.trim())
+                .orElseThrow(() -> new NoSuchElementException("Invite link is invalid or expired."));
+
+        return toResponse(group, currentUserId);
     }
 }

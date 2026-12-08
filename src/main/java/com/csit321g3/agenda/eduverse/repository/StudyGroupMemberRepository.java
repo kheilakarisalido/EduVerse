@@ -11,4 +11,5 @@ public interface StudyGroupMemberRepository extends JpaRepository<StudyGroupMemb
     boolean existsByStudyGroup_GroupIdAndUser_Userid(Long groupId, Long userid);
     Optional<StudyGroupMember> findByStudyGroup_GroupIdAndUser_Userid(Long groupId, Long userid);
     List<StudyGroupMember> findByStudyGroup_GroupIdAndIsStudyingNowTrue(Long groupId);
+    List<StudyGroupMember> findAllByStudyGroup_GroupId(Long groupId);
 }
