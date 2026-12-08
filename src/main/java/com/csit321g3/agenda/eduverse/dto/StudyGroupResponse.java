@@ -81,4 +81,5 @@ public class StudyGroupResponse {
     public List<String> getActiveScholars() { return activeScholars; }
     public String getHostName() { return hostName; }
     public String getJoinPolicy() { return joinPolicy; }
+    public record MemberSummary(Long id, String name, String role, String status) {}
 }
