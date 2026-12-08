@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,7 +15,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.csit321g3.agenda.eduverse.dto.StudentProfileResponse;
 import com.csit321g3.agenda.eduverse.entity.Student;
 import com.csit321g3.agenda.eduverse.repository.StudentRepository;
 import com.csit321g3.agenda.eduverse.service.StudentService;
@@ -28,6 +31,20 @@ public class StudentController {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @GetMapping("/me")
+    public StudentProfileResponse getCurrentStudent(Authentication authentication) {
+        Student student = studentRepository.findByEmailIgnoreCase(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Student profile not found."
+                ));
+        return new StudentProfileResponse(
+                student.getUserid(),
+                student.getEmail(),
+                student.getDisplayName()
+        );
+    }
 
     @GetMapping("/leaderboard")
     public List<Map<String, Object>> getLeaderboard(Authentication auth) {
