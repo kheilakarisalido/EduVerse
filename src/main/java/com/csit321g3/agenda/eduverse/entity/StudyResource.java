@@ -33,6 +33,9 @@ public class StudyResource {
     @Column(name = "citation_text", columnDefinition = "text")
     private String citationText;
 
+    @Column(name = "content_text", columnDefinition = "text")
+    private String contentText;
+
     @Column(columnDefinition = "text")
     private String description;
 
@@ -47,6 +50,18 @@ public class StudyResource {
 
     @Column(nullable = false)
     private Integer downloads = 0;
+
+    @Column(name = "average_rating", nullable = false)
+    private Double averageRating = 5.0;
+
+    @Column(name = "rating_count", nullable = false)
+    private Integer ratingCount = 0;
+
+    @Column(name = "helpful_count", nullable = false)
+    private Integer helpfulCount = 0;
+
+    @Column(name = "not_useful_count", nullable = false)
+    private Integer notUsefulCount = 0;
 
     @Column(name = "storage_path", nullable = false, columnDefinition = "text")
     private String storagePath;
@@ -73,10 +88,12 @@ public class StudyResource {
     public void setMaterialType(String materialType) { this.materialType = materialType; }
     public String getCoverTheme() { return coverTheme; }
     public void setCoverTheme(String coverTheme) { this.coverTheme = coverTheme; }
-    public Boolean getIsOriginalWork() { return isOriginalWork != null ? isOriginalWork : true; }
-    public void setIsOriginalWork(Boolean isOriginalWork) { this.isOriginalWork = isOriginalWork != null ? isOriginalWork : true; }
+    public Boolean getIsOriginalWork() { return Boolean.TRUE.equals(isOriginalWork); }
+    public void setIsOriginalWork(Boolean isOriginalWork) { this.isOriginalWork = Boolean.TRUE.equals(isOriginalWork); }
     public String getCitationText() { return citationText; }
     public void setCitationText(String citationText) { this.citationText = citationText; }
+    public String getContentText() { return contentText; }
+    public void setContentText(String contentText) { this.contentText = contentText; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public String getFileName() { return fileName; }
@@ -87,6 +104,14 @@ public class StudyResource {
     public void setFileSizeBytes(Long fileSizeBytes) { this.fileSizeBytes = fileSizeBytes; }
     public Integer getDownloads() { return downloads != null ? downloads : 0; }
     public void setDownloads(Integer downloads) { this.downloads = downloads != null ? downloads : 0; }
+    public Double getAverageRating() { return averageRating != null ? averageRating : 5.0; }
+    public void setAverageRating(Double averageRating) { this.averageRating = averageRating != null ? averageRating : 5.0; }
+    public Integer getRatingCount() { return ratingCount != null ? ratingCount : 0; }
+    public void setRatingCount(Integer ratingCount) { this.ratingCount = ratingCount != null ? ratingCount : 0; }
+    public Integer getHelpfulCount() { return helpfulCount != null ? helpfulCount : 0; }
+    public void setHelpfulCount(Integer helpfulCount) { this.helpfulCount = helpfulCount != null ? helpfulCount : 0; }
+    public Integer getNotUsefulCount() { return notUsefulCount != null ? notUsefulCount : 0; }
+    public void setNotUsefulCount(Integer notUsefulCount) { this.notUsefulCount = notUsefulCount != null ? notUsefulCount : 0; }
     public String getStoragePath() { return storagePath; }
     public void setStoragePath(String storagePath) { this.storagePath = storagePath; }
     public String getPublicUrl() { return publicUrl; }

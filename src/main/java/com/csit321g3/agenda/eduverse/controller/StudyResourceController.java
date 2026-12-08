@@ -2,8 +2,10 @@ package com.csit321g3.agenda.eduverse.controller;
 
 import com.csit321g3.agenda.eduverse.entity.Student;
 import com.csit321g3.agenda.eduverse.entity.StudyResource;
+import com.csit321g3.agenda.eduverse.entity.StudyResourceFeedback;
 import com.csit321g3.agenda.eduverse.entity.User;
 import com.csit321g3.agenda.eduverse.repository.StudentRepository;
+import com.csit321g3.agenda.eduverse.repository.StudyResourceFeedbackRepository;
 import com.csit321g3.agenda.eduverse.repository.StudyResourceRepository;
 import com.csit321g3.agenda.eduverse.repository.UserRepository;
 import java.io.IOException;
@@ -11,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,6 +45,7 @@ public class StudyResourceController {
     );
 
     private final StudyResourceRepository resourceRepo;
+    private final StudyResourceFeedbackRepository feedbackRepo;
     private final UserRepository userRepo;
     private final StudentRepository studentRepo;
     private final HttpClient httpClient = HttpClient.newHttpClient();
@@ -57,25 +61,38 @@ public class StudyResourceController {
 
     public StudyResourceController(
             StudyResourceRepository resourceRepo,
+            StudyResourceFeedbackRepository feedbackRepo,
             UserRepository userRepo,
             StudentRepository studentRepo
     ) {
         this.resourceRepo = resourceRepo;
+        this.feedbackRepo = feedbackRepo;
         this.userRepo = userRepo;
         this.studentRepo = studentRepo;
     }
 
-        @GetMapping
-        public List<Map<String, Object>> listResources(Authentication auth) {
+    @GetMapping
+    public List<Map<String, Object>> listResources(Authentication auth) {
         Long currentUserId = resolveCurrentUserId(auth);
         return resourceRepo.findAllByOrderByCreatedAtDesc().stream()
-                .map(r -> toDto(r, currentUserId))
+                .map(r -> toDto(r, currentUserId, null))
                 .toList();
-        }
+    }
 
-        @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-        @Transactional
-        public ResponseEntity<Map<String, Object>> uploadResource(
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> getResource(@PathVariable Long id, Authentication auth) {
+        StudyResource resource = resourceRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Resource not found."));
+        Long currentUserId = resolveCurrentUserId(auth);
+        StudyResourceFeedback feedback = currentUserId != null
+                ? feedbackRepo.findByResourceIdAndUserId(id, currentUserId).orElse(null)
+                : null;
+        return ResponseEntity.ok(toDto(resource, currentUserId, feedback));
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public ResponseEntity<Map<String, Object>> uploadResource(
             @RequestParam("title") String title,
             @RequestParam("authorName") String authorName,
             @RequestParam("courseCode") String courseCode,
@@ -103,8 +120,10 @@ public class StudyResourceController {
         String contentType = isTxt ? "text/plain" : "application/pdf";
         String storagePath = String.join("/", String.valueOf(uploader.getUserid()), UUID.randomUUID() + "." + ext);
 
+        byte[] fileBytes;
         try {
-            String uploadError = pushToSupabaseStorage(storagePath, contentType, file.getBytes());
+            fileBytes = file.getBytes();
+            String uploadError = pushToSupabaseStorage(storagePath, contentType, fileBytes);
             if (uploadError != null) {
                 return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(KEY_MESSAGE, uploadError));
             }
@@ -129,18 +148,23 @@ public class StudyResourceController {
         resource.setCoverTheme(normalizedTheme);
         resource.setIsOriginalWork(isOriginalWork);
         resource.setCitationText(isOriginalWork ? null : citationText.trim());
+        resource.setContentText(isTxt ? new String(fileBytes, StandardCharsets.UTF_8) : null);
         resource.setDescription(normalizedType);
         resource.setFileName(originalName);
         resource.setFileType(ext.toUpperCase());
         resource.setFileSizeBytes(file.getSize());
         resource.setDownloads(0);
+        resource.setAverageRating(5.0);
+        resource.setRatingCount(0);
+        resource.setHelpfulCount(0);
+        resource.setNotUsefulCount(0);
         resource.setStoragePath(storagePath);
         resource.setPublicUrl(publicUrl);
         resource.setUploadedBy(uploader);
         resource.setCreatedAt(Instant.now());
 
         StudyResource saved = resourceRepo.save(resource);
-        return ResponseEntity.status(HttpStatus.CREATED).body(toDto(saved, uploader.getUserid()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toDto(saved, uploader.getUserid(), null));
     }
 
     @PostMapping("/{id}/download")
@@ -153,7 +177,89 @@ public class StudyResourceController {
         StudyResource updated = resourceRepo.save(resource);
 
         Long currentUserId = resolveCurrentUserId(auth);
-        return ResponseEntity.ok(toDto(updated, currentUserId));
+        StudyResourceFeedback feedback = currentUserId != null
+                ? feedbackRepo.findByResourceIdAndUserId(id, currentUserId).orElse(null)
+                : null;
+        return ResponseEntity.ok(toDto(updated, currentUserId, feedback));
+    }
+
+    @PostMapping("/{id}/feedback")
+    @Transactional
+    public ResponseEntity<?> submitFeedback(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            Authentication auth
+    ) {
+        StudyResource resource = resourceRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Resource not found."));
+
+        User user = userRepo.findByEmailIgnoreCase(auth.getName())
+                .orElseThrow(() -> new NoSuchElementException("User not found."));
+
+        StudyResourceFeedback feedback = feedbackRepo.findByResourceIdAndUserId(id, user.getUserid())
+                .orElseGet(() -> {
+                    StudyResourceFeedback created = new StudyResourceFeedback();
+                    created.setResourceId(id);
+                    created.setUserId(user.getUserid());
+                    return created;
+                });
+
+        if (body.containsKey("rating")) {
+            Object rawRating = body.get("rating");
+            if (rawRating == null) {
+                feedback.setRating(null);
+            } else {
+                int r = Integer.parseInt(String.valueOf(rawRating));
+                if (r < 1 || r > 5) {
+                    return ResponseEntity.badRequest().body(Map.of(KEY_MESSAGE, "Rating must be between 1 and 5."));
+                }
+                feedback.setRating(r);
+            }
+        }
+
+        if (body.containsKey("vote")) {
+            Object rawVote = body.get("vote");
+            if (rawVote == null || String.valueOf(rawVote).isBlank()) {
+                feedback.setVote(null);
+            } else {
+                String normalizedVote = String.valueOf(rawVote).trim().toUpperCase();
+                if (!"HELPFUL".equals(normalizedVote) && !"NOT_USEFUL".equals(normalizedVote)) {
+                    return ResponseEntity.badRequest().body(Map.of(KEY_MESSAGE, "Invalid vote value."));
+                }
+                feedback.setVote(normalizedVote);
+            }
+        }
+
+        feedback.setUpdatedAt(Instant.now());
+        feedbackRepo.save(feedback);
+
+        List<StudyResourceFeedback> allFeedback = feedbackRepo.findAllByResourceId(id);
+        int helpful = 0;
+        int notUseful = 0;
+        int ratingSum = 0;
+        int ratingTotal = 0;
+
+        for (StudyResourceFeedback entry : allFeedback) {
+            if ("HELPFUL".equals(entry.getVote())) {
+                helpful++;
+            } else if ("NOT_USEFUL".equals(entry.getVote())) {
+                notUseful++;
+            }
+            if (entry.getRating() != null) {
+                ratingSum += entry.getRating();
+                ratingTotal++;
+            }
+        }
+
+        resource.setHelpfulCount(helpful);
+        resource.setNotUsefulCount(notUseful);
+        resource.setRatingCount(ratingTotal);
+        resource.setAverageRating(
+                ratingTotal > 0 ? Math.round((ratingSum * 10.0) / ratingTotal) / 10.0 : 5.0
+        );
+
+        StudyResource savedResource = resourceRepo.save(resource);
+        return ResponseEntity.ok(toDto(savedResource, user.getUserid(), feedback));
     }
 
     private String validateUploadRequest(
@@ -228,7 +334,7 @@ public class StudyResourceController {
                 .orElse(null);
     }
 
-    private Map<String, Object> toDto(StudyResource r, Long currentUserId) {
+    private Map<String, Object> toDto(StudyResource r, Long currentUserId, StudyResourceFeedback feedback) {
         User u = r.getUploadedBy();
         Long uploaderId = u != null ? u.getUserid() : null;
         String resolvedAuthor = r.getAuthorName();
@@ -258,8 +364,14 @@ public class StudyResourceController {
         map.put("coverTheme", normalizeCoverTheme(r.getCoverTheme()));
         map.put("isOriginalWork", r.getIsOriginalWork());
         map.put("citationText", r.getCitationText());
+        map.put("contentText", r.getContentText());
         map.put("isMine", currentUserId != null && currentUserId.equals(uploaderId));
-        map.put("rating", 5.0);
+        map.put("rating", r.getAverageRating());
+        map.put("ratingCount", r.getRatingCount());
+        map.put("helpfulCount", r.getHelpfulCount());
+        map.put("notUsefulCount", r.getNotUsefulCount());
+        map.put("userRating", feedback != null ? feedback.getRating() : null);
+        map.put("userVote", feedback != null ? feedback.getVote() : null);
         map.put("downloads", r.getDownloads());
         map.put("fileName", r.getFileName());
         map.put("fileUrl", r.getPublicUrl());
