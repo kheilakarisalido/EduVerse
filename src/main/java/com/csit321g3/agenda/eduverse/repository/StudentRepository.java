@@ -8,5 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface StudentRepository extends JpaRepository<Student, Long> {
     List<Student> findTop10ByOrderByCoinBalanceDescDailyStreakCountDesc();
 
+    List<Student> findAllByOrderByExperienceDesc();
+
     Optional<Student> findByEmailIgnoreCase(String email);
 }
