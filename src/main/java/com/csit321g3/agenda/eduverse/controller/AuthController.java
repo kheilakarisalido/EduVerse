@@ -83,6 +83,14 @@ public class AuthController {
             securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
             User user = userRepository.findByEmailIgnoreCase(email).orElseThrow();
+            if (user instanceof Student student) {
+                if (student.getLevel() == null || student.getLevel() < 1) {
+                    student.setLevel(1);
+                }
+                if (student.getExperience() == null || student.getExperience() < 0L) {
+                    student.setExperience(0L);
+                }
+            }
             user.setLastLoginTime(Instant.now());
             userRepository.save(user);
 

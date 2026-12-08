@@ -6,6 +6,10 @@ public class CreateStudyGroupRequest {
     private String tagline;
     private String visibility;
     private String variant;
+    private String joinPolicy;
+
+    public String getJoinPolicy() { return joinPolicy; }
+    public void setJoinPolicy(String joinPolicy) { this.joinPolicy = joinPolicy; }
 
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }

@@ -20,6 +20,28 @@ public class Student extends User {
     @Column(name = "last_study_date")
     private Instant lastStudyDate;
 
+    @Column(name = "level", nullable = false)
+    private Integer level = 1;
+
+    @Column(name = "experience", nullable = false)
+    private Long experience = 0L;
+
+    public Integer getLevel() {
+    return level != null ? level : 1;
+}
+
+    public void setLevel(Integer level) {
+        this.level = level != null ? level : 1;
+    }
+
+    public Long getExperience() {
+        return experience != null ? experience : 0L;
+    }
+
+    public void setExperience(Long experience) {
+        this.experience = experience != null ? experience : 0L;
+    }
+
     public String getDisplayName() {
         return displayName;
     }
