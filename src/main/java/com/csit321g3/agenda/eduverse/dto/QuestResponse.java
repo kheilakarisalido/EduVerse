@@ -8,13 +8,34 @@ public class QuestResponse {
     private final Long studentId;
     private final String name;
     private final String description;
+    private final String subject;
+    private final String chapter;
+    private final String priority;
+    private final String due;
+    private final String status;
 
-    public QuestResponse(Long questId, Instant createdAt, Long studentId, String name, String description) {
+    public QuestResponse(
+            Long questId,
+            Instant createdAt,
+            Long studentId,
+            String name,
+            String description,
+            String subject,
+            String chapter,
+            String priority,
+            String due,
+            String status
+    ) {
         this.questId = questId;
         this.createdAt = createdAt;
         this.studentId = studentId;
         this.name = name;
         this.description = description;
+        this.subject = subject;
+        this.chapter = chapter;
+        this.priority = priority;
+        this.due = due;
+        this.status = status;
     }
 
     public Long getQuestId() {
@@ -35,5 +56,25 @@ public class QuestResponse {
 
     public String getDescription() {
         return description;
+    }
+
+    public String getSubject() {
+        return subject;
+    }
+
+    public String getChapter() {
+        return chapter;
+    }
+
+    public String getPriority() {
+        return priority;
+    }
+
+    public String getDue() {
+        return due;
+    }
+
+    public String getStatus() {
+        return status;
     }
 }

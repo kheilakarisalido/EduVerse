@@ -38,12 +38,22 @@ class QuestServiceTests {
         QuestRequest request = new QuestRequest();
         request.setName("Read chapter");
         request.setDescription("Read chapter 3");
+        request.setSubject("Biology");
+        request.setChapter("Chapter 3");
+        request.setPriority("High");
+        request.setDue("Tomorrow");
+        request.setStatus("Active");
 
         QuestResponse response = questService.create(request, "student@example.com");
 
         assertEquals(12L, response.getQuestId());
         assertEquals(4L, response.getStudentId());
         assertEquals("Read chapter", response.getName());
+        assertEquals("Biology", response.getSubject());
+        assertEquals("Chapter 3", response.getChapter());
+        assertEquals("High", response.getPriority());
+        assertEquals("Tomorrow", response.getDue());
+        assertEquals("Active", response.getStatus());
     }
 
     @Test

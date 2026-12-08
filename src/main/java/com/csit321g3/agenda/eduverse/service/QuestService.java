@@ -48,7 +48,7 @@ public class QuestService {
         quest.setStudent(student);
         quest.setCreatedAt(Instant.now());
         quest.setName(name);
-        quest.setDescription(request.getDescription());
+        applyDetails(quest, request);
 
         return toResponse(questRepository.save(quest));
     }
@@ -60,7 +60,7 @@ public class QuestService {
         Quest quest = getQuestForStudent(questId, student.getUserid());
 
         quest.setName(name);
-        quest.setDescription(request.getDescription());
+        applyDetails(quest, request);
 
         return toResponse(questRepository.save(quest));
     }
@@ -94,13 +94,33 @@ public class QuestService {
         return request.getName().trim();
     }
 
+    private void applyDetails(Quest quest, QuestRequest request) {
+        quest.setDescription(request.getDescription());
+        quest.setSubject(defaultIfBlank(request.getSubject(), quest.getSubject(), "Biology"));
+        quest.setChapter(defaultIfBlank(request.getChapter(), quest.getChapter(), "New chapter"));
+        quest.setPriority(defaultIfBlank(request.getPriority(), quest.getPriority(), "Medium"));
+        quest.setDue(defaultIfBlank(request.getDue(), quest.getDue(), "No date"));
+        quest.setStatus(defaultIfBlank(request.getStatus(), quest.getStatus(), "Active"));
+    }
+
+    private String defaultIfBlank(String value, String current, String fallback) {
+        return value == null || value.isBlank()
+                ? (current == null ? fallback : current)
+                : value.trim();
+    }
+
     private QuestResponse toResponse(Quest quest) {
         return new QuestResponse(
                 quest.getQuestId(),
                 quest.getCreatedAt(),
                 quest.getStudent().getUserid(),
                 quest.getName(),
-                quest.getDescription()
+                quest.getDescription(),
+                quest.getSubject(),
+                quest.getChapter(),
+                quest.getPriority(),
+                quest.getDue(),
+                quest.getStatus()
         );
     }
 }
