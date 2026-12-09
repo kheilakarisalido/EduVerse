@@ -43,6 +43,9 @@ public class Milestone {
     @Column(name = "reward_coins")
     private Double rewardCoins;
 
+    @Column(name = "needed_sessions")
+    private Integer neededSessions;
+
     public Long getMilestoneId() {
         return milestoneId;
     }
@@ -105,5 +108,13 @@ public class Milestone {
 
     public void setRewardCoins(Double rewardCoins) {
         this.rewardCoins = rewardCoins;
+    }
+
+    public Integer getNeededSessions() {
+        return neededSessions;
+    }
+
+    public void setNeededSessions(Integer neededSessions) {
+        this.neededSessions = neededSessions;
     }
 }

@@ -6,6 +6,7 @@ import com.csit321g3.agenda.eduverse.entity.Milestone;
 import com.csit321g3.agenda.eduverse.entity.Student;
 import com.csit321g3.agenda.eduverse.repository.MilestoneRepository;
 import com.csit321g3.agenda.eduverse.repository.StudentRepository;
+import com.csit321g3.agenda.eduverse.repository.FocusSessionRepository;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -18,13 +19,16 @@ public class MilestoneService {
 
     private final MilestoneRepository milestoneRepository;
     private final StudentRepository studentRepository;
+    private final FocusSessionRepository focusSessionRepository;
 
     public MilestoneService(
             MilestoneRepository milestoneRepository,
-            StudentRepository studentRepository
+            StudentRepository studentRepository,
+            FocusSessionRepository focusSessionRepository
     ) {
         this.milestoneRepository = milestoneRepository;
         this.studentRepository = studentRepository;
+        this.focusSessionRepository = focusSessionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -107,6 +111,9 @@ public class MilestoneService {
         if (request.getRewardCoins() != null && request.getRewardCoins() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reward coins cannot be negative.");
         }
+        if (request.getNeededSessions() != null && request.getNeededSessions() < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Needed sessions must be at least 1.");
+        }
     }
 
     private void applyRequest(Milestone milestone, MilestoneRequest request) {
@@ -114,9 +121,15 @@ public class MilestoneService {
         milestone.setDescription(request.getDescription());
         milestone.setTargetDate(request.getTargetDate());
         milestone.setRewardCoins(request.getRewardCoins());
+        milestone.setNeededSessions(request.getNeededSessions() != null
+                ? request.getNeededSessions()
+                : 1);
     }
 
     private MilestoneResponse toResponse(Milestone milestone) {
+        long progressSessions = focusSessionRepository.countByStudent_Userid(
+                milestone.getStudent().getUserid()
+        );
         return new MilestoneResponse(
                 milestone.getMilestoneId(),
                 milestone.getStudent().getUserid(),
@@ -125,7 +138,9 @@ public class MilestoneService {
                 milestone.getTargetDate(),
                 milestone.isCompleted(),
                 milestone.getCompletedAt(),
-                milestone.getRewardCoins()
+                milestone.getRewardCoins(),
+                milestone.getNeededSessions() != null ? milestone.getNeededSessions() : 1,
+                progressSessions
         );
     }
 }

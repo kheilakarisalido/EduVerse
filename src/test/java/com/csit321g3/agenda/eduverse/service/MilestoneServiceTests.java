@@ -13,6 +13,7 @@ import com.csit321g3.agenda.eduverse.dto.MilestoneResponse;
 import com.csit321g3.agenda.eduverse.entity.Milestone;
 import com.csit321g3.agenda.eduverse.entity.Student;
 import com.csit321g3.agenda.eduverse.repository.MilestoneRepository;
+import com.csit321g3.agenda.eduverse.repository.FocusSessionRepository;
 import com.csit321g3.agenda.eduverse.repository.StudentRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -23,8 +24,9 @@ class MilestoneServiceTests {
 
     private final MilestoneRepository milestoneRepository = mock(MilestoneRepository.class);
     private final StudentRepository studentRepository = mock(StudentRepository.class);
+    private final FocusSessionRepository focusSessionRepository = mock(FocusSessionRepository.class);
     private final MilestoneService milestoneService =
-            new MilestoneService(milestoneRepository, studentRepository);
+            new MilestoneService(milestoneRepository, studentRepository, focusSessionRepository);
 
     @Test
     void createAssignsMilestoneToAuthenticatedStudentAndSetsCompletionTime() {

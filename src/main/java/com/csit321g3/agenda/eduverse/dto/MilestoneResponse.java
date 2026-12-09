@@ -12,6 +12,8 @@ public class MilestoneResponse {
     private final boolean completed;
     private final Instant completedAt;
     private final Double rewardCoins;
+    private final Integer neededSessions;
+    private final long progressSessions;
 
     public MilestoneResponse(
             Long milestoneId,
@@ -21,7 +23,9 @@ public class MilestoneResponse {
             LocalDate targetDate,
             boolean completed,
             Instant completedAt,
-            Double rewardCoins
+            Double rewardCoins,
+            Integer neededSessions,
+            long progressSessions
     ) {
         this.milestoneId = milestoneId;
         this.studentId = studentId;
@@ -31,6 +35,8 @@ public class MilestoneResponse {
         this.completed = completed;
         this.completedAt = completedAt;
         this.rewardCoins = rewardCoins;
+        this.neededSessions = neededSessions;
+        this.progressSessions = progressSessions;
     }
 
     public Long getMilestoneId() {
@@ -63,5 +69,13 @@ public class MilestoneResponse {
 
     public Double getRewardCoins() {
         return rewardCoins;
+    }
+
+    public Integer getNeededSessions() {
+        return neededSessions;
+    }
+
+    public long getProgressSessions() {
+        return progressSessions;
     }
 }

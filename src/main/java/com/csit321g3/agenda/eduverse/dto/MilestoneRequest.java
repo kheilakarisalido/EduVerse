@@ -8,6 +8,7 @@ public class MilestoneRequest {
     private LocalDate targetDate;
     private Boolean completed;
     private Double rewardCoins;
+    private Integer neededSessions;
 
     public String getTitle() {
         return title;
@@ -47,5 +48,13 @@ public class MilestoneRequest {
 
     public void setRewardCoins(Double rewardCoins) {
         this.rewardCoins = rewardCoins;
+    }
+
+    public Integer getNeededSessions() {
+        return neededSessions;
+    }
+
+    public void setNeededSessions(Integer neededSessions) {
+        this.neededSessions = neededSessions;
     }
 }
