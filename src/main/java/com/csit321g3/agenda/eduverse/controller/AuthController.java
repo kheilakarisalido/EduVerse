@@ -12,6 +12,7 @@ import com.csit321g3.agenda.eduverse.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -126,12 +127,22 @@ public class AuthController {
         String displayName = request.getDisplayName() != null
             ? request.getDisplayName().trim()
             : "";
-        String email = request.getEmail() != null ? request.getEmail().trim() : "";
+        String email = request.getEmail() != null
+                ? request.getEmail().trim().toLowerCase(Locale.ROOT)
+                : "";
         String password = request.getPassword() != null ? request.getPassword() : "";
 
         if (displayName.isEmpty() || email.isEmpty() || password.isEmpty()) {
             return ResponseEntity.badRequest()
                     .body(Map.of("message", "Full name, email, and password are required."));
+        }
+
+        if (!email.endsWith("@cit.edu")) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of(
+                            "message",
+                            "Please sign up with a verified university email ending in @cit.edu."
+                    ));
         }
 
         if (password.length() < 6) {
@@ -144,9 +155,7 @@ public class AuthController {
                     .body(Map.of("message", "An account with that email already exists."));
         }
 
-        String role = (request.getRole() != null && !request.getRole().isBlank())
-                ? request.getRole().trim().toUpperCase()
-                : "STUDENT";
+        String role = "STUDENT";
 
         Campus resolvedCampus = null;
         if (request.getCampusId() != null) {

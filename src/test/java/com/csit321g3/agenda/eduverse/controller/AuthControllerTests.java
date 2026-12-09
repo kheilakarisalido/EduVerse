@@ -18,6 +18,7 @@ import com.csit321g3.agenda.eduverse.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -97,11 +98,13 @@ class AuthControllerTests {
     void registrationAlwaysCreatesStudentAndEncodesPassword() {
         RegisterRequest request = new RegisterRequest();
         request.setDisplayName("Test Student");
-        request.setEmail("STUDENT@example.com");
+        request.setEmail("STUDENT@CIT.EDU");
         request.setPassword("test-password");
         request.setRole("ADMINISTRATOR");
-        when(userRepository.existsByEmail("student@example.com")).thenReturn(false);
+        when(userRepository.existsByEmail("student@cit.edu")).thenReturn(false);
         when(passwordEncoder.encode("test-password")).thenReturn("encoded-password");
+        when(studentRepository.save(any(Student.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         ResponseEntity<?> response = controller.register(request);
 
@@ -109,9 +112,26 @@ class AuthControllerTests {
         AuthResponse body = (AuthResponse) response.getBody();
         assertEquals("STUDENT", body.getRole());
         ArgumentCaptor<Student> studentCaptor = ArgumentCaptor.forClass(Student.class);
-        verify(userRepository).save(studentCaptor.capture());
-        assertEquals("student@example.com", studentCaptor.getValue().getEmail());
+        verify(studentRepository).save(studentCaptor.capture());
+        assertEquals("student@cit.edu", studentCaptor.getValue().getEmail());
         assertEquals("STUDENT", studentCaptor.getValue().getRole());
         assertEquals("encoded-password", studentCaptor.getValue().getPassword());
+    }
+
+    @Test
+    void registrationRejectsEmailOutsideCitDomain() {
+        RegisterRequest request = new RegisterRequest();
+        request.setDisplayName("Test Student");
+        request.setEmail("student@example.com");
+        request.setPassword("test-password");
+
+        ResponseEntity<?> response = controller.register(request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals(
+                "Please sign up with a verified university email ending in @cit.edu.",
+                ((Map<?, ?>) response.getBody()).get("message")
+        );
+        verify(studentRepository, never()).save(any());
     }
 }
