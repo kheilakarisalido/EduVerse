@@ -1,10 +1,13 @@
 package com.csit321g3.agenda.eduverse.controller;
 
 import com.csit321g3.agenda.eduverse.entity.Student;
+import com.csit321g3.agenda.eduverse.entity.StudyGroup;
 import com.csit321g3.agenda.eduverse.entity.StudyResource;
 import com.csit321g3.agenda.eduverse.entity.StudyResourceFeedback;
 import com.csit321g3.agenda.eduverse.entity.User;
 import com.csit321g3.agenda.eduverse.repository.StudentRepository;
+import com.csit321g3.agenda.eduverse.repository.StudyGroupMemberRepository;
+import com.csit321g3.agenda.eduverse.repository.StudyGroupRepository;
 import com.csit321g3.agenda.eduverse.repository.StudyResourceFeedbackRepository;
 import com.csit321g3.agenda.eduverse.repository.StudyResourceRepository;
 import com.csit321g3.agenda.eduverse.repository.UserRepository;
@@ -25,6 +28,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -48,6 +52,8 @@ public class StudyResourceController {
     private final StudyResourceFeedbackRepository feedbackRepo;
     private final UserRepository userRepo;
     private final StudentRepository studentRepo;
+    private final StudyGroupRepository studyGroupRepo;
+    private final StudyGroupMemberRepository studyGroupMemberRepo;
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     @Value("${supabase.url}")
@@ -63,19 +69,34 @@ public class StudyResourceController {
             StudyResourceRepository resourceRepo,
             StudyResourceFeedbackRepository feedbackRepo,
             UserRepository userRepo,
-            StudentRepository studentRepo
+            StudentRepository studentRepo,
+            StudyGroupRepository studyGroupRepo,
+            StudyGroupMemberRepository studyGroupMemberRepo
     ) {
         this.resourceRepo = resourceRepo;
         this.feedbackRepo = feedbackRepo;
         this.userRepo = userRepo;
         this.studentRepo = studentRepo;
+        this.studyGroupRepo = studyGroupRepo;
+        this.studyGroupMemberRepo = studyGroupMemberRepo;
     }
 
     @GetMapping
     public List<Map<String, Object>> listResources(Authentication auth) {
         Long currentUserId = resolveCurrentUserId(auth);
-        return resourceRepo.findAllByOrderByCreatedAtDesc().stream()
+        return resourceRepo.findAllByStudyGroupIsNullOrderByCreatedAtDesc().stream()
                 .map(r -> toDto(r, currentUserId, null))
+                .toList();
+    }
+
+    @GetMapping("/groups/{groupId}")
+    public List<Map<String, Object>> listGroupResources(
+            @PathVariable Long groupId,
+            Authentication auth
+    ) {
+        User user = requireGroupMember(groupId, auth);
+        return resourceRepo.findAllByStudyGroup_GroupIdOrderByCreatedAtDesc(groupId).stream()
+                .map(resource -> toDto(resource, user.getUserid(), null))
                 .toList();
     }
 
@@ -83,6 +104,7 @@ public class StudyResourceController {
     public ResponseEntity<Map<String, Object>> getResource(@PathVariable Long id, Authentication auth) {
         StudyResource resource = resourceRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Resource not found."));
+        requireResourceAccess(resource, auth);
         Long currentUserId = resolveCurrentUserId(auth);
         StudyResourceFeedback feedback = currentUserId != null
                 ? feedbackRepo.findByResourceIdAndUserId(id, currentUserId).orElse(null)
@@ -104,15 +126,57 @@ public class StudyResourceController {
             @RequestPart("file") MultipartFile file,
             Authentication auth
     ) {
+        User uploader = userRepo.findByEmailIgnoreCase(auth.getName())
+                .orElseThrow(() -> new NoSuchElementException("User not found."));
+        return storeResource(
+                title, authorName, courseCode, type, coverTheme, isOriginalWork,
+                citationText, agreedToGuidelines, file, null, uploader
+        );
+    }
+
+    @PostMapping(path = "/groups/{groupId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Transactional
+    public ResponseEntity<Map<String, Object>> uploadGroupResource(
+            @PathVariable Long groupId,
+            @RequestParam("title") String title,
+            @RequestParam("authorName") String authorName,
+            @RequestParam("courseCode") String courseCode,
+            @RequestParam(value = "type", defaultValue = "REVIEWER") String type,
+            @RequestParam(value = "coverTheme", defaultValue = "parchment") String coverTheme,
+            @RequestParam(value = "isOriginalWork", defaultValue = "true") boolean isOriginalWork,
+            @RequestParam(value = "citationText", required = false) String citationText,
+            @RequestParam(value = "agreedToGuidelines", defaultValue = "false") boolean agreedToGuidelines,
+            @RequestPart("file") MultipartFile file,
+            Authentication auth
+    ) {
+        User uploader = requireGroupMember(groupId, auth);
+        StudyGroup group = studyGroupRepo.findById(groupId)
+                .orElseThrow(() -> new NoSuchElementException("Study room not found."));
+        return storeResource(
+                title, authorName, courseCode, type, coverTheme, isOriginalWork,
+                citationText, agreedToGuidelines, file, group, uploader
+        );
+    }
+
+    private ResponseEntity<Map<String, Object>> storeResource(
+            String title,
+            String authorName,
+            String courseCode,
+            String type,
+            String coverTheme,
+            boolean isOriginalWork,
+            String citationText,
+            boolean agreedToGuidelines,
+            MultipartFile file,
+            StudyGroup group,
+            User uploader
+    ) {
         String validationError = validateUploadRequest(
                 title, authorName, courseCode, isOriginalWork, citationText, agreedToGuidelines, file
         );
         if (validationError != null) {
             return ResponseEntity.badRequest().body(Map.of(KEY_MESSAGE, validationError));
         }
-
-        User uploader = userRepo.findByEmailIgnoreCase(auth.getName())
-                .orElseThrow(() -> new NoSuchElementException("User not found."));
 
         String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         boolean isTxt = originalName.toLowerCase().endsWith(".txt");
@@ -161,6 +225,7 @@ public class StudyResourceController {
         resource.setStoragePath(storagePath);
         resource.setPublicUrl(publicUrl);
         resource.setUploadedBy(uploader);
+        resource.setStudyGroup(group);
         resource.setCreatedAt(Instant.now());
 
         StudyResource saved = resourceRepo.save(resource);
@@ -172,6 +237,7 @@ public class StudyResourceController {
     public ResponseEntity<?> recordDownload(@PathVariable Long id, Authentication auth) {
         StudyResource resource = resourceRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Resource not found."));
+        requireResourceAccess(resource, auth);
 
         resource.setDownloads(resource.getDownloads() + 1);
         StudyResource updated = resourceRepo.save(resource);
@@ -192,6 +258,7 @@ public class StudyResourceController {
     ) {
         StudyResource resource = resourceRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Resource not found."));
+        requireResourceAccess(resource, auth);
 
         User user = userRepo.findByEmailIgnoreCase(auth.getName())
                 .orElseThrow(() -> new NoSuchElementException("User not found."));
@@ -260,6 +327,27 @@ public class StudyResourceController {
 
         StudyResource savedResource = resourceRepo.save(resource);
         return ResponseEntity.ok(toDto(savedResource, user.getUserid(), feedback));
+    }
+
+    private User requireGroupMember(Long groupId, Authentication auth) {
+        StudyGroup group = studyGroupRepo.findById(groupId)
+                .orElseThrow(() -> new NoSuchElementException("Study room not found."));
+        User user = auth != null && auth.getName() != null
+                ? userRepo.findByEmailIgnoreCase(auth.getName())
+                    .orElseThrow(() -> new NoSuchElementException("User not found."))
+                : null;
+        if (user == null
+                || !studyGroupMemberRepo.existsByStudyGroup_GroupIdAndUser_Userid(group.getGroupId(), user.getUserid())) {
+            throw new AccessDeniedException("Only study room members can access its resources.");
+        }
+        return user;
+    }
+
+    private void requireResourceAccess(StudyResource resource, Authentication auth) {
+        StudyGroup group = resource.getStudyGroup();
+        if (group != null) {
+            requireGroupMember(group.getGroupId(), auth);
+        }
     }
 
     private String validateUploadRequest(

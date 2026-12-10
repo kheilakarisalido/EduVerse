@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface StudyResourceRepository extends JpaRepository<StudyResource, Long> {
     List<StudyResource> findAllByOrderByCreatedAtDesc();
+    List<StudyResource> findAllByStudyGroupIsNullOrderByCreatedAtDesc();
+    List<StudyResource> findAllByStudyGroup_GroupIdOrderByCreatedAtDesc(Long groupId);
 }

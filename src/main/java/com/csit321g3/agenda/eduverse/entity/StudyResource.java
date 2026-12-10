@@ -73,6 +73,10 @@ public class StudyResource {
     @JoinColumn(name = "uploaded_by", nullable = false)
     private User uploadedBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private StudyGroup studyGroup;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -118,6 +122,8 @@ public class StudyResource {
     public void setPublicUrl(String publicUrl) { this.publicUrl = publicUrl; }
     public User getUploadedBy() { return uploadedBy; }
     public void setUploadedBy(User uploadedBy) { this.uploadedBy = uploadedBy; }
+    public StudyGroup getStudyGroup() { return studyGroup; }
+    public void setStudyGroup(StudyGroup studyGroup) { this.studyGroup = studyGroup; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }
